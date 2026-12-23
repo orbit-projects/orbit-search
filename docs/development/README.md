@@ -13,6 +13,8 @@ pytest
 ruff check src tests
 ruff format --check src tests
 mypy
+python -m pip install --upgrade 'setuptools>=84.1.0'
+python -m pip_audit --skip-editable --progress-spinner off
 ```
 
 The contract test suite is self-contained and does not require Core or a search service. Provider
