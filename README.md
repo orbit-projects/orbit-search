@@ -7,8 +7,10 @@ claim a provider integration.
 
 Install the capability package:
 
+From the Orbit workspace root, install the package with:
+
 ```bash
-python -m pip install orbit-search
+python -m pip install -e ./orbit-search
 ```
 
 Provider adapters implement `SearchStore` and own SDKs, credentials, configuration, transport,
