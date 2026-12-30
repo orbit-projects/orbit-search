@@ -108,6 +108,27 @@ def test_hit_rejects_non_json_and_oversized_documents() -> None:
         SearchHit(id="doc", score=1.0, source={"value": "x" * (1024 * 1024)})
 
 
+def test_search_contract_rejects_invalid_unicode_before_serialization() -> None:
+    surrogate = chr(0xD800)
+
+    with pytest.raises(ValidationError):
+        SearchQuery(text=surrogate, fields=("title",))
+    with pytest.raises(ValidationError):
+        SearchQuery(text="query", fields=("title",), filters={"title": surrogate})
+    with pytest.raises(ValidationError):
+        SearchQuery(text="query", fields=("title",), cursor=surrogate)
+    with pytest.raises(ValidationError):
+        SearchHit(id=surrogate, score=1.0, source={})
+    with pytest.raises(ValidationError):
+        SearchHit(id="doc", score=1.0, source={"value": surrogate})
+    with pytest.raises(ValidationError):
+        SearchHit(id="doc", score=1.0, source={surrogate: "value"})
+    with pytest.raises(ValidationError):
+        SearchPage(hits=(), next_cursor=surrogate, took_ms=0)
+    with pytest.raises(ValueError):
+        SearchOperationError(surrogate)
+
+
 def test_validation_errors_hide_result_payloads() -> None:
     secret = "private-search-payload"
     with pytest.raises(ValidationError) as caught:
