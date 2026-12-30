@@ -5,13 +5,8 @@ queries, explicit field paths, scalar exact-match filters, opaque pagination cur
 scores, and size-limited JSON documents. It does not contain an Elasticsearch/OpenSearch client or
 claim a provider integration.
 
-Install the capability package:
-
-From the Orbit workspace root, install the package with:
-
-```bash
-python -m pip install -e ./orbit-search
-```
+Install this contract package and its Pydantic dependency from the Python package sources
+configured for your application.
 
 Provider adapters implement `SearchStore` and own SDKs, credentials, configuration, transport,
 resource lifecycle, and provider error mapping. They should translate the portable query fields
@@ -37,12 +32,14 @@ The input models reject provider query languages and bound page size to 100 and 
 `SearchOperationError` provides a bounded public message and explicit retry hint. Adapters must not
 place credentials, provider response bodies, or raw SDK exception text in those messages.
 
-This package is in alpha and is not a published or stable release. It supports Python 3.11 through
-3.14.
+The API is alpha and may change. Python 3.11 through 3.14 are supported.
 
 ## Documentation
 
-The package-specific guides cover [architecture](docs/architecture/overview.md), [operations and security](docs/operations/README.md), and [development](docs/development/README.md), with [security guidance](docs/security/overview.md). The [documentation index](docs/README.md) links to the full package overview and project policies.
+The package-specific guides cover [architecture](docs/architecture/overview.md), [operations and
+security](docs/operations/README.md), and [development](docs/development/README.md), with [security
+guidance](docs/security/overview.md). The [documentation index](docs/README.md) links to the package
+overview and project policies.
 
 See the [changelog](CHANGELOG.md) for notable user-facing changes.
 

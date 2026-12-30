@@ -42,11 +42,10 @@ errors should not be mislabeled as transient failures.
 semantics. Those choices vary by provider and remain in the adapter contract and its documentation.
 Cancellation should propagate to the provider request.
 
-## Implemented modules
+## Runtime support
 
-- `src/orbit_search/contracts.py`: dependency key, collection-name validation, bounded Pydantic
-  values, normalized errors, and the asynchronous protocol.
-- `src/orbit_search/__init__.py`: public exports.
+The contract supports Python 3.11 through 3.14 and depends on Pydantic for its immutable,
+validated value models.
 
 The capability tests verify value validation, immutable data, serialization, and protocol shape
 without connecting to a search service. Provider integration and production topology checks belong

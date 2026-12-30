@@ -63,6 +63,15 @@ def _contains_control(value: str) -> bool:
     return any(ord(character) < 32 or ord(character) == 127 for character in value)
 
 
+def _is_valid_unicode(value: str) -> bool:
+    """Return whether a string can be encoded as UTF-8 without replacement."""
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _copy_document(value: object, *, depth: int, nodes: list[int]) -> object:
     """Copy and freeze a bounded JSON value while rejecting custom objects and cycles."""
     nodes[0] += 1
@@ -73,6 +82,8 @@ def _copy_document(value: object, *, depth: int, nodes: list[int]) -> object:
     if value is None or isinstance(value, bool):
         return value
     if isinstance(value, str):
+        if not _is_valid_unicode(value):
+            raise ValueError("Search document text must be valid Unicode.")
         if len(value) > _MAX_TEXT_VALUE:
             raise ValueError("Search document text values exceed the maximum length.")
         return value
@@ -89,7 +100,13 @@ def _copy_document(value: object, *, depth: int, nodes: list[int]) -> object:
             raise ValueError("Search document objects exceed the maximum field count.")
         copied: dict[str, object] = {}
         for key, item in value.items():
-            if not isinstance(key, str) or not key or len(key) > 256 or _contains_control(key):
+            if (
+                not isinstance(key, str)
+                or not key
+                or len(key) > 256
+                or _contains_control(key)
+                or not _is_valid_unicode(key)
+            ):
                 raise ValueError("Search document keys must be bounded printable strings.")
             copied[key] = _copy_document(item, depth=depth + 1, nodes=nodes)
         return MappingProxyType(copied)
@@ -131,8 +148,10 @@ class SearchQuery(BaseModel):
     @classmethod
     def validate_text(cls, value: str) -> str:
         """Reject blank/control-only queries while preserving user query whitespace."""
-        if not value.strip() or _contains_control(value):
-            raise ValueError("Search text must be nonblank and contain no control characters.")
+        if not value.strip() or _contains_control(value) or not _is_valid_unicode(value):
+            raise ValueError(
+                "Search text must be nonblank valid Unicode without control characters."
+            )
         return value
 
     @field_validator("fields")
@@ -158,6 +177,8 @@ class SearchQuery(BaseModel):
             if not isinstance(key, str) or _FIELD_NAME.fullmatch(key) is None:
                 raise ValueError("Search filter names must be portable dotted identifiers.")
             if isinstance(item, str):
+                if not _is_valid_unicode(item):
+                    raise ValueError("Search filter text must be valid Unicode.")
                 if len(item) > _MAX_TEXT_VALUE:
                     raise ValueError("Search filter text exceeds the maximum length.")
             elif isinstance(item, float) and not math.isfinite(item):
@@ -176,9 +197,9 @@ class SearchQuery(BaseModel):
     @field_validator("cursor")
     @classmethod
     def validate_cursor(cls, value: str | None) -> str | None:
-        """Treat cursors as bounded opaque tokens and reject header/log injection controls."""
-        if value is not None and _contains_control(value):
-            raise ValueError("Search cursors cannot contain control characters.")
+        """Treat cursors as bounded opaque tokens and reject unsafe Unicode or controls."""
+        if value is not None and (_contains_control(value) or not _is_valid_unicode(value)):
+            raise ValueError("Search cursors cannot contain controls or invalid Unicode.")
         return value
 
     def model_post_init(self, __context: object) -> None:
@@ -208,9 +229,9 @@ class SearchHit(BaseModel):
     @field_validator("id")
     @classmethod
     def validate_id(cls, value: str) -> str:
-        """Reject blank or control-bearing backend identifiers before application use."""
-        if not value.strip() or _contains_control(value):
-            raise ValueError("Search hit IDs must be nonblank printable text.")
+        """Reject blank, control-bearing, or non-UTF-8 backend identifiers."""
+        if not value.strip() or _contains_control(value) or not _is_valid_unicode(value):
+            raise ValueError("Search hit IDs must be nonblank valid Unicode without controls.")
         return value
 
     @field_validator("score")
@@ -265,9 +286,9 @@ class SearchPage(BaseModel):
     @field_validator("next_cursor")
     @classmethod
     def validate_next_cursor(cls, value: str | None) -> str | None:
-        """Reject provider pagination tokens with control characters."""
-        if value is not None and _contains_control(value):
-            raise ValueError("Search cursors cannot contain control characters.")
+        """Reject provider pagination tokens with control characters or invalid Unicode."""
+        if value is not None and (_contains_control(value) or not _is_valid_unicode(value)):
+            raise ValueError("Search cursors cannot contain controls or invalid Unicode.")
         return value
 
 
@@ -281,8 +302,9 @@ class SearchOperationError(Exception):
             or not message
             or len(message) > 256
             or _contains_control(message)
+            or not _is_valid_unicode(message)
         ):
-            raise ValueError("Search errors require bounded printable public messages.")
+            raise ValueError("Search errors require bounded printable Unicode messages.")
         if not isinstance(retryable, bool):
             raise TypeError("Search retryable flags must be bool.")
         self.retryable = retryable
